@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phần 2: Ngữ pháp & Cấu trúc</title>
+    <style>
+        :root {
+            --bg-color: #e5f6e9; --card-bg: #ffffff; --primary: #13a62e;
+            --text-main: #1f1f1f; --text-muted: #444746; --border-color: #e3e3e3;
+            --correct-bg: #e6f4ea; --correct-text: #137333;
+            --wrong-bg: #fce8e6; --wrong-text: #c5221f; --option-bg: #f0f4f9;
+        }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg-color); color: var(--text-main); margin: 0; padding: 0; display: flex; justify-content: center; min-height: 100vh; }
+        .canvas-container { width: 100%; max-width: 900px; background: var(--card-bg); min-height: 100vh; padding: 30px 40px; box-shadow: 0 0 20px rgba(0,0,0,0.05); box-sizing: border-box; }
+        .header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 20px; border-bottom: 1px solid var(--border-color); margin-bottom: 30px; }
+        .progress-container { flex-grow: 1; display: flex; align-items: center; gap: 10px; margin-right: 20px; flex-wrap: wrap; }
+        .progress-bar-wrapper { flex-grow: 1; display: flex; gap: 2px; }
+        .progress-segment { height: 6px; flex-grow: 1; background-color: #e0e0e0; border-radius: 3px; transition: background-color 0.3s; }
+        .progress-segment.active { background-color: var(--primary); }
+        .score-board { display: flex; gap: 10px; }
+        .score-badge { padding: 6px 14px; border-radius: 20px; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 5px; }
+        .score-wrong { background: var(--wrong-bg); color: var(--wrong-text); }
+        .score-correct { background: var(--correct-bg); color: var(--correct-text); }
+        .question-header { font-size: 18px; font-weight: 500; margin-bottom: 25px; line-height: 1.6; }
+        .options-list { display: flex; flex-direction: column; gap: 12px; margin-bottom: 25px; }
+        .option-btn { background: var(--option-bg); border: 2px solid transparent; padding: 16px 20px; border-radius: 12px; font-size: 16px; text-align: left; cursor: pointer; transition: 0.2s; display: flex; color: var(--text-main); align-items: center; }
+        .option-btn:hover:not(:disabled) { background: #e1e5ea; transform: translateY(-1px); }
+        .option-btn.correct { background: var(--correct-bg); border-color: #34a853; color: var(--correct-text); }
+        .option-btn.wrong { background: var(--wrong-bg); border-color: #ea4335; color: var(--wrong-text); }
+        .option-letter { font-weight: 700; margin-right: 15px; width: 24px; color: var(--primary); }
+        .hint-toggle { background: #f1f3f4; border: none; color: #5f6368; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; padding: 8px 16px; border-radius: 20px; font-weight: 500; transition: 0.2s; }
+        .hint-toggle:hover { background: #e8eaed; }
+        .hint-content { display: none; margin-top: 15px; padding: 15px; background: #fff8e1; border-left: 4px solid #fbbc04; border-radius: 4px; font-size: 15px; color: #555; }
+        .rationale-box { display: none; margin-top: 20px; padding: 18px; border-radius: 8px; font-size: 15px; line-height: 1.6; animation: fadeIn 0.4s ease; }
+        .rationale-box.show { display: block; }
+        .footer { display: flex; justify-content: flex-end; margin-top: 30px; padding-top: 20px; border-top: 1px solid var(--border-color); }
+        .btn-next { background: var(--primary); color: white; border: none; padding: 12px 28px; border-radius: 25px; font-size: 15px; font-weight: 600; cursor: pointer; display: none; transition: 0.2s; box-shadow: 0 2px 6px rgba(19, 166, 46, 0.3); }
+        .btn-next:hover { background: #0e8524; transform: translateY(-1px); }
+        .btn-next.show { display: block; }
+        .end-screen { text-align: center; display: none; padding: 60px 20px; }
+        
+        /* Popup Dictionary */
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .dict-popup { position: fixed; bottom: 30px; right: 30px; background: white; border-left: 5px solid var(--primary); padding: 18px 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); border-radius: 12px; z-index: 1000; min-width: 280px; max-width: 350px; animation: slideUp 0.3s ease; font-family: sans-serif; }
+        .dict-word { font-size: 18px; color: var(--primary); background-color: #e5f6e9; padding: 4px 10px; border-radius: 6px; font-weight: 700; display: inline-block; margin-bottom: 12px; }
+        .dict-meaning { font-size: 15px; color: #333; line-height: 1.5; margin-bottom: 15px; padding-bottom: 12px; border-bottom: 1px solid #eee; }
+        .dict-cambridge-link { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--primary); text-decoration: none; font-weight: 600; transition: 0.2s; }
+        .dict-cambridge-link:hover { color: #0e8524; text-decoration: underline; }
+        .dict-close { border: none; background: none; cursor: pointer; font-size: 20px; color: #999; transition: 0.2s; }
+        .dict-close:hover { color: #333; }
+    </style>
+</head>
+<body>
+
+<div class="canvas-container">
+    <div style="text-align:center; margin-bottom:30px;">
+        <h2 style="color:var(--primary); margin-bottom: 10px;">PHẦN 2: BIẾN ĐỔI VỀ NGỮ PHÁP VÀ CẤU TRÚC</h2>
+        <p style="font-size:15px; color:#5f6368; background: #f8f9fa; display: inline-block; padding: 8px 16px; border-radius: 20px;"><i>💡 Mẹo: Bôi đen (hoặc click đúp) vào chữ tiếng Anh để nghe phát âm & tra từ.</i></p>
+    </div>
+    
+    <div class="header">
+        <div class="progress-container">
+            <div class="progress-bar-wrapper" id="progress-bar"></div>
+            <div class="progress-text" style="font-size: 14px; font-weight: 600; color: var(--primary);"><span id="current-q">1</span> / <span id="total-q">0</span></div>
+        </div>
+        <div class="score-board">
+            <div class="score-badge score-wrong">✖ <span id="s-wrong">0</span></div>
+            <div class="score-badge score-correct">✔ <span id="s-correct">0</span></div>
+        </div>
+    </div>
+
+    <div id="q-area">
+        <div class="question-header" id="q-text"></div>
+        <div class="options-list" id="opts"></div>
+        <div>
+            <button class="hint-toggle" onclick="document.getElementById('hint').style.display = document.getElementById('hint').style.display === 'block' ? 'none' : 'block'">💡 Hiện gợi ý</button>
+            <div class="hint-content" id="hint"></div>
+        </div>
+        <div class="rationale-box" id="rat"></div>
+    </div>
+
+    <div class="footer">
+        <button class="btn-next" id="btn-next" onclick="next()">Tiếp theo ➔</button>
+    </div>
+
+    <div class="end-screen" id="end">
+        <h1 style="color:var(--primary); font-size: 32px; margin-bottom: 20px;">🎉 Hoàn thành xuất sắc!</h1>
+        <p style="font-size: 18px; color: #555;">Bạn đã hoàn thành trọn bộ 24 câu hỏi Phần 2.</p>
+        <div style="display: flex; justify-content: center; gap: 30px; margin: 30px 0;">
+            <div style="background: var(--correct-bg); color: var(--correct-text); padding: 20px; border-radius: 12px; font-size: 20px; font-weight: bold; min-width: 120px;">Đúng<br><span id="f-correct" style="font-size: 36px;">0</span></div>
+            <div style="background: var(--wrong-bg); color: var(--wrong-text); padding: 20px; border-radius: 12px; font-size: 20px; font-weight: bold; min-width: 120px;">Sai<br><span id="f-wrong" style="font-size: 36px;">0</span></div>
+        </div>
+        <button class="btn-next show" style="margin:20px auto; padding: 15px 30px; font-size: 16px;" onclick="location.reload()">Làm lại từ đầu ↺</button>
+    </div>
+</div>
+
+<script>
+    const quiz = [
+        // Word Form
+        { q: "1. Đổi Từ loại (Word Form):\n'They perform successfully.' → 'They are successful ___.'", opts: ["performance", "performers", "performed", "perform"], ans: 1, hint: "Cần một danh từ chỉ người số nhiều xuất phát từ động từ 'perform'.", rat: "Đổi động từ 'perform' thành danh từ chỉ người 'performers' để kết hợp với tính từ 'successful'." },
+        { q: "2. Đổi Từ loại (Word Form):\n'The government decided to build a new hospital.' → 'The government made a ___ to build a new hospital.'", opts: ["decisive", "decide", "decision", "decisively"], ans: 2, hint: "Danh từ của động từ 'decide' là gì?", rat: "Cụm từ cố định 'make a decision' tương đương với động từ 'decide'." },
+        { q: "3. Đổi Từ loại (Word Form):\n'He contributed significantly to the project.' → 'He made a significant ___ to the project.'", opts: ["contribution", "contribute", "contributor", "contributing"], ans: 0, hint: "Cần danh từ của động từ 'contribute'.", rat: "Đổi trạng từ 'significantly' thành tính từ 'significant' đi kèm với danh từ 'contribution'." },
+        { q: "4. Đổi Từ loại (Word Form):\n'The economy is growing rapidly.' → 'There is a rapid ___ in the economy.'", opts: ["grow", "growing", "grown", "growth"], ans: 3, hint: "Danh từ chỉ 'sự tăng trưởng' xuất phát từ 'grow' là gì?", rat: "Danh từ 'growth' đi kèm với tính từ 'rapid' thay thế cho cấu trúc động từ + trạng từ." },
+        // Passive Voice
+        { q: "5. Chuyển đổi Chủ động → Bị động:\n'People use the internet widely.' → 'The internet is widely ___.'", opts: ["used", "using", "uses", "use"], ans: 0, hint: "Cần dùng phân từ 2 (V-ed/V3) của động từ 'use'.", rat: "Cấu trúc bị động hiện tại đơn là 'am/is/are + V3/ed'." },
+        { q: "6. Chuyển đổi Chủ động → Bị động:\n'The government built this bridge in 2010.' → 'This bridge was ___ by the government in 2010.'", opts: ["build", "built", "building", "builded"], ans: 1, hint: "Tìm dạng phân từ 2 (V3) bất quy tắc của động từ 'build'.", rat: "Bị động quá khứ đơn 'was + V3'. Phân từ 2 của 'build' vẫn là 'built'." },
+        { q: "7. Chuyển đổi Chủ động → Bị động:\n'Scientists have discovered a new species.' → 'A new species has been ___ by scientists.'", opts: ["discovering", "discover", "discovered", "discovers"], ans: 2, hint: "Thêm hậu tố gì vào 'discover' để biến thành phân từ 2?", rat: "Bị động của hiện tại hoàn thành là 'have/has been + V3/ed'." },
+        { q: "8. Chuyển đổi Chủ động → Bị động:\n'They will announce the results tomorrow.' → 'The results will be ___ tomorrow.'", opts: ["announce", "announcing", "announces", "announced"], ans: 3, hint: "Cần dạng V-ed của động từ 'announce'.", rat: "Bị động của tương lai đơn là 'will be + V3/ed'." },
+        // Relative Clauses
+        { q: "9. Rút gọn Mệnh đề quan hệ:\n'Students who study abroad gain experience.' → 'Students ___ abroad gain experience.'", opts: ["studying", "studied", "to study", "study"], ans: 0, hint: "Học sinh 'tự chủ động' đi học, nên dùng phân từ hiện tại (V-ing).", rat: "Rút gọn mệnh đề quan hệ dạng chủ động ('who study') bằng V-ing." },
+        { q: "10. Rút gọn Mệnh đề quan hệ:\n'The books which were written by him are popular.' → 'The books ___ by him are popular.'", opts: ["writing", "written", "wrote", "write"], ans: 1, hint: "Những quyển sách bị tác động (được viết), nên dùng phân từ quá khứ (V3).", rat: "Rút gọn mệnh đề quan hệ dạng bị động ('which were written') bằng V-ed/V3." },
+        { q: "11. Rút gọn Mệnh đề quan hệ:\n'The man who is standing over there is my uncle.' → 'The man ___ over there is my uncle.'", opts: ["stands", "stood", "standing", "to stand"], ans: 2, hint: "Hành động 'đứng' là chủ động, hãy bỏ 'who is' đi.", rat: "Bỏ đại từ quan hệ và động từ to be, giữ nguyên V-ing cho dạng chủ động đang tiếp diễn." },
+        { q: "12. Rút gọn Mệnh đề quan hệ:\n'The products that are manufactured in this factory are of high quality.' → 'The products ___ in this factory are of high quality.'", opts: ["manufacturing", "manufacture", "manufactures", "manufactured"], ans: 3, hint: "Mệnh đề mang tính bị động, bỏ 'that are' đi và giữ lại V-ed.", rat: "Bỏ 'that are', giữ lại phân từ 2 vì đây là mệnh đề mang nghĩa bị động." },
+        // Complex Sentences
+        { q: "13. Gộp Câu đơn thành Câu phức:\n'He was tired. He went to bed early.' → '___ he was tired, he went to bed early.'", opts: ["Because", "Although", "But", "So"], ans: 0, hint: "Cần một liên từ chỉ lý do / nguyên nhân.", rat: "'Because' (Bởi vì) nối mệnh đề chỉ nguyên nhân với kết quả." },
+        { q: "14. Gộp Câu đơn thành Câu phức:\n'It was raining heavily. We still played football.' → '___ it was raining heavily, we still played football.'", opts: ["Because", "Although", "Therefore", "However"], ans: 1, hint: "Cần một liên từ chỉ sự nhượng bộ.", rat: "'Although' (Mặc dù) chỉ sự tương phản giữa hai hành động." },
+        { q: "15. Gộp Câu đơn thành Câu phức:\n'You study hard. You will pass the exam.' → '___ you study hard, you will pass the exam.'", opts: ["Unless", "Although", "If", "Because"], ans: 2, hint: "Cần một từ tạo thành câu điều kiện.", rat: "Gộp thành câu điều kiện loại 1: Nếu điều kiện (study hard) xảy ra, kết quả (pass) sẽ tới." },
+        { q: "16. Gộp Câu đơn thành Câu phức:\n'I finished my homework. Then I watched TV.' → '___ I finished my homework, I watched TV.'", opts: ["Before", "While", "Until", "After"], ans: 3, hint: "Việc làm bài tập xong xảy ra TRƯỚC khi xem TV.", rat: "'After' (Sau khi) nối 2 hành động theo trình tự thời gian." },
+        // Word Order
+        { q: "17. Đổi Trật tự câu / từ:\nChọn câu viết lại đúng: 'In many countries, people prefer online shopping.'", opts: ["People in many countries prefer online shopping.", "Online shopping is people in many countries prefer.", "Prefer online shopping people in many countries.", "People prefer in many countries online shopping."], ans: 0, hint: "Thử đem cụm chỉ nơi chốn gắn ngay sau chủ ngữ 'People'.", rat: "Đưa cụm trạng ngữ chỉ nơi chốn 'in many countries' ra phía sau chủ ngữ chính 'People'." },
+        { q: "18. Đổi Trật tự câu / từ:\nChọn câu viết lại đúng: 'Every morning, she runs in the park.'", opts: ["She every morning runs in the park.", "She runs in the park every morning.", "In the park she every morning runs.", "Runs she in the park every morning."], ans: 1, hint: "Đẩy trạng ngữ chỉ thời gian về cuối câu.", rat: "Trạng ngữ thời gian 'every morning' chuyển từ đầu câu xuống cuối câu rất tự nhiên." },
+        { q: "19. Đổi Trật tự câu / từ:\nChọn câu viết lại đúng: 'At the end of the street, there is a small café.'", opts: ["A small café is at the end of the street.", "The street has a small café at the end.", "There is a small café at the end of the street.", "At a small café there is the end of the street."], ans: 2, hint: "Đưa chủ ngữ giả 'There is...' lên làm câu bắt đầu.", rat: "Đưa cấu trúc 'There is/are' lên đầu và đẩy trạng ngữ chỉ nơi chốn ra sau." },
+        { q: "20. Đổi Trật tự câu / từ:\nChọn câu viết lại đúng: 'Due to bad weather, the flight was delayed.'", opts: ["The flight delayed bad weather.", "Bad weather delayed due to the flight.", "The flight was due to delayed weather.", "The flight was delayed due to bad weather."], ans: 3, hint: "Đưa mệnh đề chính 'The flight...' lên đầu câu.", rat: "Chuyển cụm trạng ngữ chỉ nguyên nhân 'due to...' ra cuối câu." },
+        // Cause and Effect
+        { q: "21. Thay đổi Cấu trúc Nguyên nhân - Kết quả:\n'Smoking causes lung cancer.' → 'Lung cancer ___ smoking.'", opts: ["results from", "leads to", "causes", "triggers"], ans: 0, hint: "Ung thư phổi BẮT NGUỒN TỪ việc hút thuốc.", rat: "'results from' (bắt nguồn từ / do) dùng để đảo vị trí từ [Nguyên nhân -> Kết quả] thành [Kết quả -> Nguyên nhân]." },
+        { q: "22. Thay đổi Cấu trúc Nguyên nhân - Kết quả:\n'Heavy rain led to severe flooding.' → 'Severe flooding was ___ heavy rain.'", opts: ["resulted in", "caused by", "led to", "triggered"], ans: 1, hint: "Lũ lụt được/bị 'GÂY RA BỞI' mưa to.", rat: "Đảo ngược dùng cấu trúc bị động 'caused by' (bị gây ra bởi)." },
+        { q: "23. Thay đổi Cấu trúc Nguyên nhân - Kết quả:\n'Air pollution triggers respiratory diseases.' → 'Respiratory diseases are ___ air pollution.'", opts: ["leading to", "resulting in", "triggered by", "causing"], ans: 2, hint: "Cần cấu trúc bị động (are + V3) của động từ 'trigger'.", rat: "Chuyển động từ 'trigger' (kích hoạt/gây ra) sang dạng bị động." },
+        { q: "24. Thay đổi Cấu trúc Nguyên nhân - Kết quả:\n'Poor diet results in health problems.' → 'Health problems ___ poor diet.'", opts: ["lead to", "cause", "result in", "stem from"], ans: 3, hint: "Vấn đề sức khỏe 'bắt nguồn từ' chế độ ăn kém. (bắt đầu bằng 's').", rat: "'Stem from' đồng nghĩa với 'result from' (bắt nguồn từ)." }
+    ];
+
+    let curr = 0, correct = 0, wrong = 0;
+    const D = { 
+        tQ: document.getElementById('total-q'), cQ: document.getElementById('current-q'), 
+        bar: document.getElementById('progress-bar'), sC: document.getElementById('s-correct'), 
+        sW: document.getElementById('s-wrong'), txt: document.getElementById('q-text'), 
+        opts: document.getElementById('opts'), hint: document.getElementById('hint'), 
+        rat: document.getElementById('rat'), next: document.getElementById('btn-next'), 
+        area: document.getElementById('q-area'), end: document.getElementById('end') 
+    };
+
+    function init() {
+        D.tQ.innerText = quiz.length;
+        quiz.forEach((_, i) => D.bar.innerHTML += `<div class="progress-segment" id="seg-${i}"></div>`);
+        load(0);
+    }
+
+    function load(idx) {
+        let d = quiz[idx]; D.cQ.innerText = idx + 1;
+        quiz.forEach((_, i) => document.getElementById('seg-'+i).classList.toggle('active', i <= idx));
+        D.txt.innerText = d.q; D.hint.innerText = d.hint; D.hint.style.display = 'none'; 
+        D.rat.classList.remove('show'); D.next.classList.remove('show'); D.opts.innerHTML = '';
+        
+        ['A','B','C','D'].forEach((l, i) => {
+            let b = document.createElement('button'); b.className = 'option-btn';
+            b.innerHTML = `<span class="option-letter">${l}.</span><span style="flex-grow:1">${d.opts[i]}</span>`;
+            b.onclick = () => select(i, d.ans, b, d.rat); 
+            D.opts.appendChild(b);
+        });
+    }
+
+    function select(s, a, b, r) {
+        document.querySelectorAll('.option-btn').forEach(btn => btn.disabled = true);
+        if(s === a) { 
+            b.classList.add('correct'); correct++; D.sC.innerText = correct; 
+            D.rat.style.cssText = 'background:var(--correct-bg); color:var(--correct-text); border:1px solid #cce8d6;'; 
+        } else { 
+            b.classList.add('wrong'); document.querySelectorAll('.option-btn')[a].classList.add('correct'); 
+            wrong++; D.sW.innerText = wrong; 
+            D.rat.style.cssText = 'background:var(--wrong-bg); color:var(--wrong-text); border:1px solid #fad2cf;'; 
+        }
+        D.rat.innerHTML = `<strong>💡 Giải thích chi tiết:</strong><br><br>${r}`; 
+        D.rat.classList.add('show'); D.next.classList.add('show');
+    }
+
+    function next() { 
+        curr++; 
+        if (curr < quiz.length) {
+            load(curr);
+        } else {
+            D.area.style.display='none'; D.next.style.display='none'; D.end.style.display='block'; 
+            document.getElementById('f-correct').innerText=correct; 
+            document.getElementById('f-wrong').innerText=wrong;
+        }
+    }
+    init();
+
+    // Hệ thống tra từ điển Cambridge + Phát âm
+    document.addEventListener('mouseup', function(e) {
+        // Tránh tra từ khi click vào popup
+        if(e.target.closest('.dict-popup')) return;
+        
+        let text = window.getSelection().toString().trim().toLowerCase();
+        // Chỉ xử lý nếu bôi đen là 1 từ tiếng Anh
+        if(text && text.match(/^[a-z\-]+$/i)) {
+            let old = document.getElementById('dict-popup'); if(old) old.remove();
+            
+            // 1. Phát âm chuẩn
+            let utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'en-GB'; window.speechSynthesis.speak(utterance);
+
+            // 2. Gọi API Dịch
+            fetch(`https://api.mymemory.translated.net/get?q=${text}&langpair=en|vi`)
+            .then(res => res.json()).then(data => {
+                let p = document.createElement('div'); p.id = 'dict-popup'; p.className = 'dict-popup';
+                p.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items: flex-start;">
+                        <span class="dict-word">🔊 ${text}</span>
+                        <button class="dict-close" onclick="this.parentElement.parentElement.remove()">×</button>
+                    </div>
+                    <div class="dict-meaning"><b>Định nghĩa:</b> ${data.responseData.translatedText}</div>
+                    <a href="https://dictionary.cambridge.org/dictionary/english-vietnamese/${text}" target="_blank" class="dict-cambridge-link">📖 Mở chi tiết trên Cambridge ➔</a>
+                `;
+                document.body.appendChild(p);
+            }).catch(e => console.log("Lỗi tra từ:", e));
+        }
+    });
+</script>
+</body>
+</html>
